@@ -2,14 +2,13 @@ import {
   CATEGORIES,
   CATEGORY_MAP,
   CATALOG,
-  TEMPLATES,
   UNITS,
   normalizePolish,
   parseNaturalInput,
   searchCatalog,
 } from './catalog.js';
 import { createTranslator } from './i18n.js';
-import { Store, makeItemFromCatalog } from './store.js';
+import { Store } from './store.js';
 import { CloudSync } from './sync.js';
 
 const store = new Store();
@@ -30,7 +29,6 @@ const els = {
   sidebarBackdrop: document.getElementById('sidebar-backdrop'),
   btnSidebarToggle: document.getElementById('btn-sidebar-toggle'),
   listsContainer: document.getElementById('lists-container'),
-  templatesContainer: document.getElementById('templates-container'),
   btnNewList: document.getElementById('btn-new-list'),
   btnSync: document.getElementById('btn-sync'),
   syncDot: document.getElementById('sync-dot'),
@@ -199,16 +197,6 @@ function renderSidebar() {
         </div>
         <span class="list-nav-meta">${remaining}/${total}</span>
       </div>
-    `;
-  }).join('');
-
-  els.templatesContainer.innerHTML = TEMPLATES.map(tpl => {
-    const label = store.state.lang === 'en' ? tpl.en : tpl.pl;
-    return `
-      <button class="template-btn" data-template-id="${tpl.id}">
-        <span>${tpl.icon} ${escapeHtml(label)}</span>
-        <span class="template-plus">+${tpl.items.length}</span>
-      </button>
     `;
   }).join('');
 }
@@ -1054,20 +1042,6 @@ function bindEvents() {
     const row = e.target.closest('[data-list-id]');
     if (!row) return;
     store.selectList(row.dataset.listId);
-    closeSidebarMobile();
-  });
-
-  // Templates
-  els.templatesContainer.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-template-id]');
-    if (!btn) return;
-    const tpl = TEMPLATES.find(x => x.id === btn.dataset.templateId);
-    if (!tpl) return;
-    for (const catId of tpl.items) {
-      const item = makeItemFromCatalog(catId);
-      if (item) store.addItem(item);
-    }
-    showToast(`${tpl.icon} ${t('addedTemplate')}`);
     closeSidebarMobile();
   });
 
