@@ -47,11 +47,8 @@ const els = {
   btnShareList: document.getElementById('btn-share-list'),
   statRemaining: document.getElementById('stat-remaining'),
   statInCart: document.getElementById('stat-in-cart'),
-  statTotal: document.getElementById('stat-total'),
-  budgetBarWrap: document.getElementById('budget-bar-wrap'),
-  budgetLabelLeft: document.getElementById('budget-label-left'),
-  budgetLabelRight: document.getElementById('budget-label-right'),
-  budgetProgressFill: document.getElementById('budget-progress-fill'),
+  tripProgressWrap: document.getElementById('trip-progress-wrap'),
+  tripProgressFill: document.getElementById('trip-progress-fill'),
   addItemForm: document.getElementById('add-item-form'),
   addItemInput: document.getElementById('add-item-input'),
   btnVoice: document.getElementById('btn-voice'),
@@ -225,27 +222,18 @@ function renderActiveList() {
 
   const unchecked = list.items.filter(i => !i.checked);
   const checked = list.items.filter(i => i.checked);
-
-  const inCartSum = checked.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
-  const totalSum = list.items.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
+  const totalCount = list.items.length;
 
   els.statRemaining.textContent = `${unchecked.length} ${t('itemsCount')}`;
-  els.statInCart.textContent = formatPLN(inCartSum);
-  els.statTotal.textContent = formatPLN(totalSum);
+  els.statInCart.textContent = `${checked.length} ${t('itemsCount')}`;
 
-  // Budget progress bar
-  if (list.budget && list.budget > 0) {
-    els.budgetBarWrap.classList.remove('hidden');
-    const pct = Math.min((totalSum / list.budget) * 100, 100);
-    const diff = list.budget - totalSum;
-    els.budgetLabelLeft.textContent = `${t('budget')}: ${formatPLN(list.budget)}`;
-    els.budgetLabelRight.textContent = diff >= 0
-      ? `${t('budgetLeft')}: ${formatPLN(diff)}`
-      : `${t('budgetOver')}: ${formatPLN(Math.abs(diff))}`;
-    els.budgetProgressFill.style.width = `${pct}%`;
-    els.budgetProgressFill.className = 'progress-fill' + (diff < 0 ? ' over' : pct >= 85 ? ' warn' : '');
+  // Shopping completion progress bar
+  if (totalCount > 0) {
+    els.tripProgressWrap.classList.remove('hidden');
+    const pct = Math.round((checked.length / totalCount) * 100);
+    els.tripProgressFill.style.width = `${pct}%`;
   } else {
-    els.budgetBarWrap.classList.add('hidden');
+    els.tripProgressWrap.classList.add('hidden');
   }
 
   // Sort buttons active state
@@ -315,7 +303,6 @@ function renderActiveList() {
 
 function renderItemRow(item) {
   const inPantry = !item.checked && store.isInPantry(item.catalogId, item.name);
-  const priceStr = item.price > 0 ? formatPLN(item.price) : '';
   return `
     <div class="item-row ${item.checked ? 'checked' : ''} ${item.urgent && !item.checked ? 'urgent' : ''}" data-item-id="${item.id}">
       <button class="check-circle" data-action="toggle" aria-label="Toggle item">✓</button>
@@ -330,7 +317,6 @@ function renderItemRow(item) {
       </div>
       <div class="item-right">
         <span class="qty-badge" data-action="edit">${escapeHtml(item.qty)} ${escapeHtml(item.unit)}</span>
-        ${priceStr ? `<span class="price-tag">${priceStr}</span>` : ''}
         <button class="item-del-btn" data-action="delete" title="${escapeHtml(t('delete'))}">✕</button>
       </div>
     </div>
@@ -378,7 +364,6 @@ function renderCatalog() {
 
   els.catalogGrid.innerHTML = filtered.map(item => {
     const isAdded = onListIds.has(item.id);
-    const price = store.getLearnedPrice(item.id, item.pl, item.estPrice);
     return `
       <button class="catalog-card ${isAdded ? 'on-list' : ''}" data-catalog-id="${item.id}">
         <div>
@@ -391,7 +376,7 @@ function renderCatalog() {
         </div>
         <div class="catalog-card-meta">
           <span>${item.defaultQty} ${escapeHtml(item.defaultUnit)}</span>
-          <span>~${formatPLN(price)}</span>
+          <span>${escapeHtml(getCatLabel(item.category))}</span>
         </div>
       </button>
     `;
@@ -474,7 +459,6 @@ function updateAutocomplete() {
 
   els.acDropdown.innerHTML = acResults.map((p, idx) => {
     const inPantry = store.isInPantry(p.id, p.pl);
-    const price = store.getLearnedPrice(p.id, p.pl, p.estPrice);
     return `
       <div class="ac-item ${idx === acIndex ? 'selected' : ''}" data-ac-idx="${idx}">
         <div class="ac-left">
@@ -487,7 +471,6 @@ function updateAutocomplete() {
         <div class="ac-right">
           ${inPantry ? `<span class="pantry-chip">🏠 ${escapeHtml(t('inPantryBadge'))}</span>` : ''}
           <span>${p.defaultQty} ${escapeHtml(p.defaultUnit)}</span>
-          <span>~${formatPLN(price)}</span>
         </div>
       </div>
     `;
@@ -572,10 +555,6 @@ function openNewListModal() {
         <input type="text" name="name" class="text-input" placeholder="${escapeHtml(t('listNamePlaceholder'))}" required autofocus />
       </div>
       <div class="form-group">
-        <label>${escapeHtml(t('budgetPlaceholder'))}</label>
-        <input type="number" name="budget" class="text-input" min="0" step="1" placeholder="150" />
-      </div>
-      <div class="form-group">
         <label>Kolor</label>
         <div class="color-swatches">
           ${LIST_COLORS.map((c, idx) => `<button type="button" class="color-swatch ${idx === 0 ? 'selected' : ''}" data-color="${c}" style="background:${c}"></button>`).join('')}
@@ -615,10 +594,6 @@ function openEditListModal() {
       <div class="form-group">
         <label>${escapeHtml(t('newList'))}</label>
         <input type="text" name="name" class="text-input" value="${escapeHtml(list.name)}" required />
-      </div>
-      <div class="form-group">
-        <label>${escapeHtml(t('budgetPlaceholder'))}</label>
-        <input type="number" name="budget" class="text-input" min="0" step="1" value="${list.budget || ''}" />
       </div>
       <div class="form-group">
         <label>Kolor</label>
@@ -692,17 +667,11 @@ function openEditItemModal(itemId) {
           </select>
         </div>
       </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>${escapeHtml(t('priceEst'))}</label>
-          <input type="number" name="price" class="text-input" min="0" step="0.01" value="${item.price || ''}" placeholder="0.00" />
-        </div>
-        <div class="form-group">
-          <label>${escapeHtml(t('category'))}</label>
-          <select name="category" class="select-input">
-            ${CATEGORIES.map(c => `<option value="${c.id}" ${item.category === c.id ? 'selected' : ''}>${c.icon} ${escapeHtml(getCatLabel(c.id))}</option>`).join('')}
-          </select>
-        </div>
+      <div class="form-group">
+        <label>${escapeHtml(t('category'))}</label>
+        <select name="category" class="select-input">
+          ${CATEGORIES.map(c => `<option value="${c.id}" ${item.category === c.id ? 'selected' : ''}>${c.icon} ${escapeHtml(getCatLabel(c.id))}</option>`).join('')}
+        </select>
       </div>
       <div class="form-group">
         <label>📝 Notatka</label>
@@ -729,7 +698,6 @@ function openEditItemModal(itemId) {
         name: String(fd.get('name')).trim() || item.name,
         qty: parseFloat(fd.get('qty')) || 1,
         unit: fd.get('unit'),
-        price: parseFloat(fd.get('price')) || 0,
         category: catId,
         note: String(fd.get('note')).trim(),
         urgent: fd.get('urgent') === 'on',
